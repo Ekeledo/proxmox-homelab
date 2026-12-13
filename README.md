@@ -1,6 +1,6 @@
 # 🖥️ Proxmox Homelab
 
-A self-hosted homelab running **Proxmox VE 9** on repurposed hardware (an old MacBook Pro), used as a sandbox for security tooling, automation, monitoring, container workloads and home services. Running since 2023.
+A self-hosted homelab running **Proxmox VE 9** on repurposed hardware (an old MacBook Pro), used as a sandbox for security tooling and vulnerability management, automation, monitoring, container workloads and home services. Running since 2023.
 
 ![Proxmox VE dashboard](docs/proxmox-dashboard.png)
 
@@ -32,6 +32,7 @@ A self-hosted homelab running **Proxmox VE 9** on repurposed hardware (an old Ma
 │  LXC 106 Fedora               (RHEL-family test box)  │
 │  LXC 107 AdGuard Home         (LAN DNS filtering)     │
 │  LXC 108 Nginx Proxy Manager  (reverse proxy + TLS)   │
+│  Faraday                      (vulnerability mgmt)    │
 │                                                       │
 │  Storage: local + local-lvm                           │
 └───────────────────────────────────────────────────────┘
@@ -50,6 +51,8 @@ A self-hosted homelab running **Proxmox VE 9** on repurposed hardware (an old Ma
 | 106 | Fedora | LXC | RHEL-family test environment |
 | 107 | AdGuard Home | LXC | Network-wide DNS filtering and ad/tracker blocking |
 | 108 | Nginx Proxy Manager | LXC | Reverse proxy with SSL certificates |
+| — | Faraday | Container | Vulnerability management: import scan results, track and prioritize findings |
+<!-- CONFIRM: where Faraday runs (its own LXC/VM ID, or on the Docker host) -->
 
 Most containers were deployed with the [Proxmox VE Community Scripts](https://community-scripts.github.io/ProxmoxVE/) and then configured and hardened by hand.
 
@@ -66,14 +69,15 @@ Most containers were deployed with the [Proxmox VE Community Scripts](https://co
 - Single TLS-terminating entry point through Nginx Proxy Manager
 - DNS filtering for all LAN clients via AdGuard Home
 - Routine patching automated with Ansible through Semaphore
+- Vulnerability findings centralized in **Faraday**: scan results imported, deduplicated, prioritized by severity and tracked through remediation
 - <!-- Add your own: backups, snapshots, Proxmox firewall rules, VLANs, SSH key-only auth, non-root admin user, etc. -->
 
 ## 📸 Screenshots
 
 <!-- Blur IPs, hostnames and tokens before uploading -->
-| Grafana | AdGuard stats | Home Assistant |
-|---|---|---|
-| ![](docs/grafana.png) | ![](docs/adguard.png) | ![](docs/homeassistant.png) |
+| Grafana | AdGuard stats | Home Assistant | Faraday |
+|---|---|---|---|
+| ![](docs/grafana.png) | ![](docs/adguard.png) | ![](docs/homeassistant.png) | ![](docs/faraday.png) |
 
 ## 📁 Repo Contents
 
@@ -90,5 +94,6 @@ proxmox-homelab/
 
 - [ ] Prometheus data source for Grafana (node + container metrics)
 - [ ] Kubernetes lab (k3s)
-- [ ] Security tooling lab (SIEM / vulnerability scanning)
+- [ ] SIEM / log aggregation
+- [ ] Close the loop: Faraday findings → Ansible remediation playbooks in Semaphore
 - [ ] Automated backups with Proxmox Backup Server
