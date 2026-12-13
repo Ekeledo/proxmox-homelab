@@ -32,7 +32,7 @@ A self-hosted homelab running **Proxmox VE 9** on repurposed hardware (an old Ma
 │  LXC 106 Fedora               (RHEL-family test box)  │
 │  LXC 107 AdGuard Home         (LAN DNS filtering)     │
 │  LXC 108 Nginx Proxy Manager  (reverse proxy + TLS)   │
-│  Faraday                      (vulnerability mgmt)    │
+│  LXC 109 Faraday              (vulnerability mgmt)    │
 │                                                       │
 │  Storage: local + local-lvm                           │
 └───────────────────────────────────────────────────────┘
@@ -51,8 +51,7 @@ A self-hosted homelab running **Proxmox VE 9** on repurposed hardware (an old Ma
 | 106 | Fedora | LXC | RHEL-family test environment |
 | 107 | AdGuard Home | LXC | Network-wide DNS filtering and ad/tracker blocking |
 | 108 | Nginx Proxy Manager | LXC | Reverse proxy with SSL certificates |
-| — | Faraday | Container | Vulnerability management: import scan results, track and prioritize findings |
-<!-- CONFIRM: where Faraday runs (its own LXC/VM ID, or on the Docker host) -->
+| 109 | Faraday | LXC | Vulnerability management: import scan results, track and prioritize findings |
 
 Most containers were deployed with the [Proxmox VE Community Scripts](https://community-scripts.github.io/ProxmoxVE/) and then configured and hardened by hand.
 
