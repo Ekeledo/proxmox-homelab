@@ -1,0 +1,20 @@
+---
+# Containers never touched by the patch run.
+# 104 = Semaphore itself (patching it mid-job can kill the job). Patch it with:
+#   only_ids: [104]   from a terminal, or by hand.
+exclude_ids: [104]
+
+# Leave empty to patch every running container (minus exclude_ids).
+# Set e.g. [101, 102] in the Semaphore template's Extra Variables to limit a run.
+only_ids: []
+
+# Snapshot each container before patching so a bad update can be rolled back.
+take_snapshot: true      # also what makes dpkg --force-unsafe-io (faster, no per-file fsync) safe
+snapshot_keep: 3          # pre-patch snapshots kept per container
+
+# LXCs share the host kernel, so this is only for userspace (libc/systemd) updates.
+reboot_if_required: false
+
+# Skip (and report) a container with less free space than this on / .
+# A full disk mid-upgrade leaves dpkg half-configured.
+min_free_mb: 600

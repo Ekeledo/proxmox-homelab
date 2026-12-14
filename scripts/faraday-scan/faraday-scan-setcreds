@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Store the Faraday login the weekly scan uses to upload reports.
+# Prompts for the password (not echoed), checks it against Faraday, then saves it root-only.
+set -euo pipefail
+CRED=/etc/faraday-scan/credentials
+read -rp "Faraday username [faraday]: " FU; FU=${FU:-faraday}
+read -rsp "Faraday password for $FU: " FP; echo
+export FU FP
+/opt/faraday/venv/bin/python - <<'PY'
+import os, sys, requests
+r = requests.post("http://127.0.0.1:5985/_api/login",
+                  json={"email": os.environ["FU"], "password": os.environ["FP"]}, timeout=30)
+if r.status_code != 200:
+    sys.exit(f"Login failed (HTTP {r.status_code}). Nothing was saved.")
+PY
+umask 077
+mkdir -p "$(dirname "$CRED")"
+printf 'FARADAY_USER=%s\nFARADAY_PASSWORD=%s\n' "$FU" "$FP" > "$CRED"
+chmod 600 "$CRED"
+unset FP
+echo "Login OK. Saved to $CRED (root only)."

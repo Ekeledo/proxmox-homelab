@@ -1,0 +1,5 @@
+[proxmox]
+pve ansible_host=<proxmox-host-ip> ansible_user=root
+
+[proxmox:vars]
+ansible_python_interpreter=/usr/bin/python3

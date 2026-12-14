@@ -1,0 +1,46 @@
+---
+# Read-only: report how many updates each container has waiting. Changes nothing.
+- name: Check pending updates on Proxmox LXC containers
+  hosts: proxmox
+  gather_facts: false
+  vars:
+    update_report: []
+  tasks:
+    - name: Select containers
+      ansible.builtin.include_tasks: tasks/select-targets.yml
+
+    - name: Count pending updates
+      ansible.builtin.command:
+        stdin: "\n"
+        argv:
+          - pct
+          - exec
+          - "{{ ctid }}"
+          - --
+          - sh
+          - -c
+          - |
+            name=$(hostname)
+            if command -v apt-get >/dev/null 2>&1; then
+              apt-get update -qq >/dev/null 2>&1
+              n=$(apt-get -s dist-upgrade | grep -c '^Inst' || true)
+              s=$(apt-get -s dist-upgrade | grep '^Inst' | grep -ci securi || true)
+              echo "$name: $n pending ($s security)"
+            elif command -v dnf >/dev/null 2>&1; then
+              n=$(dnf -q check-update 2>/dev/null | grep -cE '^[a-zA-Z0-9]' || true)
+              echo "$name: $n pending"
+            else
+              echo "$name: unknown package manager"
+            fi
+      loop: "{{ targets }}"
+      loop_control:
+        loop_var: ctid
+        label: "CT {{ ctid }}"
+      register: counts
+      timeout: 300
+      failed_when: false
+      changed_when: false
+
+    - name: Pending updates
+      ansible.builtin.debug:
+        msg: "{{ counts.results | map(attribute='stdout') | map('default', 'timed out') | list }}"

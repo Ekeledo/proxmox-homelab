@@ -1,0 +1,16 @@
+---
+- name: List running LXC containers
+  ansible.builtin.shell: pct list | awk 'NR>1 && $2=="running" {print $1}'
+  register: running_cts
+  changed_when: false
+
+- name: Work out which containers to act on
+  ansible.builtin.set_fact:
+    targets: >-
+      {{ (only_ids | map('int') | list | intersect(running_cts.stdout_lines | map('int') | list))
+         if (only_ids | length > 0)
+         else (running_cts.stdout_lines | map('int') | list | difference(exclude_ids | map('int') | list)) }}
+
+- name: Show targets
+  ansible.builtin.debug:
+    msg: "Containers in this run: {{ targets | join(', ') }}"

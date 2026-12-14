@@ -1,0 +1,27 @@
+---
+# Roll a container back to a pre-patch snapshot.
+# Required extra variable:  ctid: 105
+# Optional:                 snapshot: prepatch_20261214_0730   (default: newest prepatch_*)
+- name: Roll back an LXC container to a pre-patch snapshot
+  hosts: proxmox
+  gather_facts: false
+  tasks:
+    - name: Require a container ID
+      ansible.builtin.assert:
+        that: ctid is defined
+        fail_msg: "Set ctid in Extra Variables, e.g. {\"ctid\": 105}"
+
+    - name: Find newest pre-patch snapshot
+      when: snapshot is not defined
+      ansible.builtin.shell: pct listsnapshot {{ ctid }} | grep -o 'prepatch_[0-9_]*' | sort -u | tail -n 1
+      register: newest
+      changed_when: false
+      failed_when: newest.stdout | length == 0
+
+    - name: Roll back
+      ansible.builtin.command: pct rollback {{ ctid }} {{ snapshot | default(newest.stdout) }} --start 1
+      register: rb
+
+    - name: Done
+      ansible.builtin.debug:
+        msg: "CT {{ ctid }} rolled back to {{ snapshot | default(newest.stdout) }} and started"

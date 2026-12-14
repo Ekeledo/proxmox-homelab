@@ -1,0 +1,111 @@
+---
+- name: "CT {{ ctid }} | read hostname"
+  ansible.builtin.shell: pct config {{ ctid }} | awk '/^hostname:/ {print $2}'
+  register: ct_name
+  changed_when: false
+
+- name: "CT {{ ctid }} | patch"
+  block:
+    - name: "CT {{ ctid }} | snapshot before patching"
+      when: take_snapshot | bool
+      ansible.builtin.command: >-
+        pct snapshot {{ ctid }} prepatch_{{ run_stamp }}
+        --description "Taken by Semaphore before patching"
+      register: snap
+      failed_when: false
+      changed_when: snap.rc == 0
+
+    - name: "CT {{ ctid }} | warn if snapshot failed"
+      when: take_snapshot | bool and snap.rc != 0
+      ansible.builtin.debug:
+        msg: "WARNING: snapshot failed for CT {{ ctid }} ({{ snap.stderr | default('') | trim }}), patching anyway"
+
+    - name: "CT {{ ctid }} | check free disk space"
+      ansible.builtin.command:
+        stdin: "\n"
+        argv: [pct, exec, "{{ ctid }}", --, sh, -c, "df -Pm / | awk 'NR==2 {print $4}'"]
+      register: free_mb
+      changed_when: false
+
+    - name: "CT {{ ctid }} | stop if the disk is nearly full"
+      ansible.builtin.fail:
+        msg: >-
+          only {{ free_mb.stdout }} MB free on / - grow it first,
+          e.g. on the Proxmox host: pct resize {{ ctid }} rootfs +2G
+      when: free_mb.stdout | int < min_free_mb | int
+
+    - name: "CT {{ ctid }} | install updates"
+      ansible.builtin.command:
+        stdin: "\n"
+        argv:
+          - pct
+          - exec
+          - "{{ ctid }}"
+          - --
+          - sh
+          - -c
+          - |
+            set -e
+            if command -v apt-get >/dev/null 2>&1; then
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-unsafe-io dist-upgrade
+              apt-get -y autoremove --purge
+              apt-get clean
+            elif command -v dnf >/dev/null 2>&1; then
+              dnf -y upgrade --refresh
+            elif command -v apk >/dev/null 2>&1; then
+              apk upgrade --no-cache
+            else
+              echo "UNSUPPORTED: no apt, dnf or apk found"; exit 3
+            fi
+      register: upgrade
+      timeout: 1800
+      changed_when: >-
+        (upgrade.stdout is not search('(?m)^0 upgraded, 0 newly installed'))
+        and ('Nothing to do' not in upgrade.stdout)
+
+    - name: "CT {{ ctid }} | check whether a restart is needed"
+      ansible.builtin.command:
+        stdin: "\n"
+        argv:
+          - pct
+          - exec
+          - "{{ ctid }}"
+          - --
+          - sh
+          - -c
+          - |
+            if [ -f /var/run/reboot-required ]; then echo yes
+            elif command -v dnf >/dev/null 2>&1 && ! dnf -q needs-restarting -r >/dev/null 2>&1; then echo yes
+            else echo no; fi
+      register: needs_reboot
+      timeout: 120
+      changed_when: false
+
+    - name: "CT {{ ctid }} | restart container"
+      when: reboot_if_required | bool and needs_reboot.stdout == 'yes'
+      ansible.builtin.command: pct reboot {{ ctid }}
+
+    - name: "CT {{ ctid }} | prune old pre-patch snapshots (keep {{ snapshot_keep }})"
+      when: take_snapshot | bool
+      ansible.builtin.shell: |
+        pct listsnapshot {{ ctid }} | grep -o 'prepatch_[0-9_]*' | sort -u | head -n -{{ snapshot_keep }} |
+          while read s; do pct delsnapshot {{ ctid }} "$s" && echo "deleted $s"; done
+      register: prune
+      changed_when: prune.stdout | length > 0
+
+    - name: "CT {{ ctid }} | record result"
+      ansible.builtin.set_fact:
+        patch_report: >-
+          {{ patch_report + [ ctid | string ~ ' ' ~ ct_name.stdout ~ ': '
+             ~ ('updated' if upgrade is changed else 'already up to date')
+             ~ (', snapshot prepatch_' ~ run_stamp if (take_snapshot | bool and snap.rc == 0) else ', NO snapshot')
+             ~ (', RESTART NEEDED' if (needs_reboot.stdout == 'yes' and not reboot_if_required | bool) else '')
+             ~ (', restarted' if (needs_reboot.stdout == 'yes' and reboot_if_required | bool) else '') ] }}
+
+  rescue:
+    - name: "CT {{ ctid }} | record failure and carry on"
+      ansible.builtin.set_fact:
+        patch_report: "{{ patch_report + [ctid | string ~ ' ' ~ ct_name.stdout ~ ': FAILED - ' ~ (ansible_failed_result.stderr | default(ansible_failed_result.msg) | default('') | trim | truncate(200))] }}"
+        patch_failures: "{{ patch_failures | default(0) | int + 1 }}"

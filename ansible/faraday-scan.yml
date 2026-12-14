@@ -1,0 +1,20 @@
+---
+# Weekly scan of the home LAN with nmap + nuclei; results land in Faraday workspace "home-lan".
+# The scan itself lives in CT109 at /usr/local/bin/faraday-scan.sh.
+- name: Faraday LAN scan
+  hosts: proxmox
+  gather_facts: false
+  vars:
+    faraday_ctid: 109
+  tasks:
+    - name: Run nmap + nuclei in CT{{ faraday_ctid }} and upload to Faraday
+      ansible.builtin.command: pct exec {{ faraday_ctid }} -- /usr/local/bin/faraday-scan.sh
+      args:
+        stdin: "\n"
+      register: scan
+      timeout: 10800
+      changed_when: true
+
+    - name: Scan log
+      ansible.builtin.debug:
+        var: scan.stdout_lines

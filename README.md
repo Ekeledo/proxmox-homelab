@@ -55,6 +55,32 @@ A self-hosted homelab running **Proxmox VE 9** on repurposed hardware (an old Ma
 
 Most containers were deployed with the [Proxmox VE Community Scripts](https://community-scripts.github.io/ProxmoxVE/) and then configured and hardened by hand.
 
+## 📈 Monitoring
+
+Proxmox streams host and guest metrics over UDP to InfluxDB, and Grafana charts them from the same container. Grafana is reached by name (`grafana.home`) through AdGuard DNS and Nginx Proxy Manager. Full setup: [`monitoring/`](monitoring/), [`nginx/`](nginx/).
+
+```mermaid
+flowchart LR
+  P["Proxmox pvestatd"] -- "UDP 8089" --> I["InfluxDB 1.13"]
+  I -- "InfluxQL" --> G["Grafana 13.4"]
+  B["Browser"] -- "grafana.home" --> N["Nginx Proxy Manager"] --> G
+```
+
+## 🤖 Automation (Ansible + Semaphore)
+
+Semaphore runs these playbooks against the Proxmox host over a source-restricted SSH key. Details and lessons learned: [`ansible/`](ansible/).
+
+| Job | Schedule | Result |
+|---|---|---|
+| Check updates | Daily | Pending and security update counts per container |
+| Patch containers | Weekly | Pre-patch snapshot, disk-space preflight, upgrade, restart-needed report, snapshot pruning |
+| Rollback container | On demand | Restore a container to its last pre-patch snapshot |
+| Faraday LAN scan | Weekly | nmap + nuclei across the LAN, results imported into Faraday |
+
+## 🛡️ Vulnerability Scanning (Faraday)
+
+A weekly scan from the Faraday container discovers hosts and services with **nmap**, checks every web service with **nuclei** (no DoS, fuzzing or brute-force templates), and uploads both reports to a Faraday workspace where findings are deduplicated and tracked. Scripts: [`scripts/faraday-scan/`](scripts/faraday-scan/).
+
 ## ⚙️ Design Choices
 
 - **LXC over VMs** for most services — low overhead on limited hardware (e.g. the Docker host runs in 2 GB RAM)
@@ -67,7 +93,9 @@ Most containers were deployed with the [Proxmox VE Community Scripts](https://co
 - No inbound ports opened on the home router — remote access via Twingate
 - Single TLS-terminating entry point through Nginx Proxy Manager
 - DNS filtering for all LAN clients via AdGuard Home
-- Routine patching automated with Ansible through Semaphore
+- Routine patching automated with Ansible through Semaphore, with a snapshot before every update and one-click rollback
+- Automation SSH key restricted by source IP (`from=` in `authorized_keys`)
+- Weekly nmap + nuclei scans of the LAN feeding Faraday
 - Vulnerability findings centralized in **Faraday**: scan results imported, deduplicated, prioritized by severity and tracked through remediation
 - <!-- Add your own: backups, snapshots, Proxmox firewall rules, VLANs, SSH key-only auth, non-root admin user, etc. -->
 
@@ -83,16 +111,27 @@ Most containers were deployed with the [Proxmox VE Community Scripts](https://co
 ```
 proxmox-homelab/
 ├── README.md
-├── docker/          # docker-compose files (secrets removed)
-├── ansible/         # playbooks run via Semaphore
-├── nginx/           # proxy host notes / sample configs
+├── ansible/         # patching, rollback and scan playbooks run via Semaphore
+├── monitoring/      # Proxmox → InfluxDB → Grafana setup and sample configs
+├── nginx/           # reverse proxy + local DNS notes
+├── scripts/         # faraday-scan: nmap + nuclei → Faraday uploader
 └── docs/            # screenshots and diagrams
 ```
+
+## 📝 Changelog
+
+| Date | Change |
+|---|---|
+| 2026-12-14 | Weekly nmap + nuclei scans uploading to Faraday, scheduled in Semaphore |
+| 2026-12-14 | Ansible patching with snapshots, preflight disk check, rollback; daily update report |
+| 2026-12-14 | Proxmox metrics → InfluxDB → Grafana; `grafana.home` via AdGuard + Nginx Proxy Manager |
+| 2026-12-14 | Grafana container resized to 2 GB RAM / 8 GB disk; AdGuard disk grown to 4 GB |
 
 ## 🗺️ Roadmap
 
 - [ ] Prometheus data source for Grafana (node + container metrics)
 - [ ] Kubernetes lab (k3s)
 - [ ] SIEM / log aggregation
+- [ ] InfluxDB retention policy and DHCP reservations for core services
 - [ ] Close the loop: Faraday findings → Ansible remediation playbooks in Semaphore
 - [ ] Automated backups with Proxmox Backup Server

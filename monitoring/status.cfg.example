@@ -1,0 +1,4 @@
+# /etc/pve/status.cfg on the Proxmox host (written by Datacenter -> Metric Server)
+influxdb: grafana-influx
+	server <grafana-container-ip>
+	port 8089

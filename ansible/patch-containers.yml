@@ -1,0 +1,30 @@
+---
+# Patch every running LXC on the Proxmox host (except exclude_ids).
+# Snapshots each container first; see rollback.yml to undo.
+- name: Patch Proxmox LXC containers
+  hosts: proxmox
+  gather_facts: false
+  vars:
+    patch_report: []
+  tasks:
+    - name: Fix one timestamp for this run (used in every snapshot name)
+      ansible.builtin.set_fact:
+        run_stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y%m%d_%H%M') }}"
+
+    - name: Select containers
+      ansible.builtin.include_tasks: tasks/select-targets.yml
+
+    - name: Patch containers one at a time
+      ansible.builtin.include_tasks: tasks/patch-one.yml
+      loop: "{{ targets }}"
+      loop_control:
+        loop_var: ctid
+
+    - name: Patch summary
+      ansible.builtin.debug:
+        msg: "{{ patch_report }}"
+
+    - name: Fail the Semaphore task if any container failed
+      ansible.builtin.fail:
+        msg: "{{ patch_failures }} container(s) failed to patch - see summary above"
+      when: patch_failures | default(0) | int > 0

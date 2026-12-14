@@ -1,0 +1,23 @@
+# Weekly LAN vulnerability scan → Faraday
+
+Runs inside the Faraday LXC (109), triggered weekly by Semaphore (`ansible/faraday-scan.yml`).
+
+1. **nmap** – top 1000 TCP ports with service versions across the LAN, plus a second pass for homelab
+   ports outside that list (Proxmox UI 8006, Home Assistant 8123, Plex 32400, alt TLS).
+2. **nuclei** – every HTTP/HTTPS service nmap found; severity low → critical; `dos`, `fuzz`,
+   `intrusive` and `bruteforce` templates excluded; 50 requests/s.
+3. **upload.py** – signs in to Faraday and uploads the nmap XML and nuclei JSONL into workspace `home-lan`
+   (created on first run). Faraday parses them into hosts, services and vulnerabilities.
+4. Keeps the newest 8 runs under `/var/lib/faraday-scan/`.
+
+| File | Installed at |
+|---|---|
+| `faraday-scan.sh` | `/usr/local/bin/faraday-scan.sh` |
+| `upload.py` | `/usr/local/lib/faraday-scan/upload.py` (runs with Faraday's venv Python) |
+| `faraday-scan-setcreds` | `/usr/local/sbin/faraday-scan-setcreds` |
+
+Faraday Community allows a single user, so the uploader uses that login. Run `faraday-scan-setcreds`
+inside the container once: it prompts for the password, verifies it against Faraday, and stores it in
+`/etc/faraday-scan/credentials` (root only, never in this repo).
+
+Requirements in the container: `nmap`, `nuclei` (v3, in `/usr/local/bin`), Faraday 5.x at `/opt/faraday`.
