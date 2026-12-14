@@ -45,12 +45,16 @@ for h in hosts:
 PY
 echo "nuclei targets: $(wc -l < "$OUT/web-targets.txt")"
 
-# 3. Nuclei: known CVEs/misconfigs, no DoS/fuzz/brute-force templates
+# 3. Nuclei: known CVEs/misconfigs for detected tech, no DoS/fuzz/brute-force templates
 nuclei -update-templates -silent || echo "template update failed; using cached templates"
 if [ -s "$OUT/web-targets.txt" ]; then
-  nuclei -l "$OUT/web-targets.txt" -severity low,medium,high,critical \
+  # -as: fingerprint each service (wappalyzer) and run only matching templates.
+  # Hard cap so a slow target can't hold the weekly job open; partial results still upload.
+  timeout --signal=INT "${NUCLEI_MAX:-30m}" \
+  nuclei -l "$OUT/web-targets.txt" -as -severity low,medium,high,critical \
     -etags dos,fuzz,intrusive,bruteforce -rate-limit 50 -timeout 10 \
-    -jsonl -o "$OUT/nuclei.jsonl" -silent -no-color -disable-update-check || true
+    -jsonl -o "$OUT/nuclei.jsonl" -silent -no-color -disable-update-check \
+    || echo "nuclei stopped early or exited non-zero (exit $?); uploading what it found"
 fi
 echo "nuclei findings: $(cat "$OUT/nuclei.jsonl" 2>/dev/null | wc -l)"
 

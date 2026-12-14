@@ -4,8 +4,10 @@ Runs inside the Faraday LXC (109), triggered weekly by Semaphore (`ansible/farad
 
 1. **nmap** – top 1000 TCP ports with service versions across the LAN, plus a second pass for homelab
    ports outside that list (Proxmox UI 8006, Home Assistant 8123, Plex 32400, alt TLS).
-2. **nuclei** – every HTTP/HTTPS service nmap found; severity low → critical; `dos`, `fuzz`,
-   `intrusive` and `bruteforce` templates excluded; 50 requests/s.
+2. **nuclei** – every HTTP/HTTPS service nmap found, fingerprinted first (`-as`) so only templates for the
+   detected technology run; severity low → critical; `dos`, `fuzz`, `intrusive` and `bruteforce`
+   templates excluded; 50 requests/s; capped at 30 minutes (`NUCLEI_MAX`), partial results still upload.
+   Running the full template set took over an hour on 14 services, hence the fingerprinting and cap.
 3. **upload.py** – signs in to Faraday and uploads the nmap XML and nuclei JSONL into workspace `home-lan`
    (created on first run). Faraday parses them into hosts, services and vulnerabilities.
 4. Keeps the newest 8 runs under `/var/lib/faraday-scan/`.
