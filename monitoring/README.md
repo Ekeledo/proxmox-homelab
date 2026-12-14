@@ -51,12 +51,35 @@ port `8089`, protocol `UDP`. Stored in `/etc/pve/status.cfg` (sample: [`status.c
 | Type | InfluxDB, query language InfluxQL |
 | URL | `http://localhost:8086` (same container) |
 | Database | `proxmox` |
-| Auth | none |
+| Auth | read-only `grafana` user, set by provisioning ([`grafana-datasource.yaml.example`](grafana-datasource.yaml.example)) |
 
 Dashboard: Dashboards → New → Import → ID **10048** → pick the data source above.
+
+## 5. Hardening InfluxDB
+
+The first Faraday scan flagged the open InfluxDB API (critical CVE-2019-20933 match, exposed pprof and
+metrics endpoints). Fixed by keeping the HTTP API inside the container and turning on auth; Proxmox is
+unaffected because it writes over the UDP listener, which does not use the HTTP API.
+
+```toml
+[http]
+  bind-address = "127.0.0.1:8086"   # Grafana is in the same container
+  auth-enabled = true
+  pprof-enabled = false
+```
+
+```bash
+influx -execute "CREATE USER admin WITH PASSWORD '<generated>' WITH ALL PRIVILEGES"
+influx -execute "CREATE USER grafana WITH PASSWORD '<generated>'"
+influx -execute "GRANT READ ON proxmox TO grafana"
+```
+
+Passwords are generated with `openssl rand -hex 16` inside the container and stored root-only in
+`/root/influxdb-credentials`; Grafana gets its user through a provisioning file instead of the UI.
+Verified after the change: anonymous query 401, pprof 404, `grafana` read 200 / write 403, Proxmox data
+still arriving, port 8086 closed to the LAN.
 
 ## Known limits
 
 - UDP has no delivery check: if InfluxDB is down, those metrics are lost.
 - InfluxDB keeps data forever by default; a retention policy (e.g. 90 days) is on the to-do list.
-- InfluxDB auth is off; it is reachable only on the LAN.

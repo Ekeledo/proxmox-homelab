@@ -127,6 +127,7 @@ proxmox-homelab/
 
 | Date | Change |
 |---|---|
+| 2026-12-14 | InfluxDB locked to localhost with auth after the first scan flagged it |
 | 2026-12-14 | Weekly nmap + nuclei scans uploading to Faraday, scheduled in Semaphore |
 | 2026-12-14 | Ansible patching with snapshots, preflight disk check, rollback; daily update report |
 | 2026-12-14 | Proxmox metrics → InfluxDB → Grafana; `grafana.home` via AdGuard + Nginx Proxy Manager |
