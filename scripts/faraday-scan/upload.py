@@ -1,11 +1,20 @@
-"""Upload scan reports to Faraday with the 'automation' service login."""
+"""Upload scan reports to Faraday with the login saved by faraday-scan-setcreds.
+
+nmap XML goes through Faraday's normal report upload (auto-detected).
+nuclei v3 JSONL is not auto-detected by Faraday, so it is parsed locally with
+faraday-plugins (plugin "nuclei") and sent to the bulk_create API instead.
+"""
+import json
 import os
+import subprocess
 import sys
 
 import requests
 
 BASE = "http://127.0.0.1:5985"
 CRED = "/etc/faraday-scan/credentials"
+PLUGINS = "/opt/faraday/venv/bin/faraday-plugins"
+FORCE_PLUGIN = {".jsonl": "nuclei"}
 
 
 def creds():
@@ -33,11 +42,22 @@ def main():
     csrf = s.get(f"{BASE}/_api/session", timeout=30).json().get("csrf_token", "")
     failed = 0
     for f in files:
-        with open(f, "rb") as fh:
-            r = s.post(f"{BASE}/_api/v3/ws/{ws}/upload_report",
-                       files={"file": (os.path.basename(f), fh)},
-                       data={"csrf_token": csrf}, timeout=600)
-        print(f"upload {os.path.basename(f)}: HTTP {r.status_code} {r.text[:200]}")
+        name = os.path.basename(f)
+        plugin = FORCE_PLUGIN.get(os.path.splitext(f)[1])
+        if plugin:
+            out = subprocess.run([PLUGINS, "process-report", "--plugin_id", plugin, f],
+                                 capture_output=True, text=True, check=True, cwd="/tmp").stdout
+            data = json.loads(out)
+            n = sum(len(h.get("vulnerabilities", [])) + sum(len(sv.get("vulnerabilities", [])) for sv in h.get("services", []))
+                    for h in data.get("hosts", []))
+            r = s.post(f"{BASE}/_api/v3/ws/{ws}/bulk_create", json=data,
+                       headers={"X-CSRFToken": csrf}, timeout=600)
+            print(f"bulk {name} ({plugin}, {n} findings): HTTP {r.status_code} {r.text[:200]}")
+        else:
+            with open(f, "rb") as fh:
+                r = s.post(f"{BASE}/_api/v3/ws/{ws}/upload_report",
+                           files={"file": (name, fh)}, data={"csrf_token": csrf}, timeout=600)
+            print(f"upload {name}: HTTP {r.status_code} {r.text[:200]}")
         failed += r.status_code >= 300
     sys.exit(1 if failed else 0)
 

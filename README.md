@@ -108,8 +108,8 @@ IP addresses are masked.
 | ![Grafana Proxmox dashboard](docs/grafana.jpg) | ![AdGuard Home dashboard](docs/adguard.jpg) |
 | **Nginx Proxy Manager: `grafana.home`** | **Home Assistant: automations** |
 | ![Nginx Proxy Manager proxy hosts](docs/npm.jpg) | ![Home Assistant automations](docs/homeassistant.jpg) |
-| **Twingate Connector (Home Assistant add-on)** | |
-| ![Twingate Connector add-on](docs/twingate.jpg) | |
+| **Twingate Connector (Home Assistant add-on)** | **Faraday: first LAN scan (21 hosts, 11 findings)** |
+| ![Twingate Connector add-on](docs/twingate.jpg) | ![Faraday home-lan workspace](docs/faraday.jpg) |
 
 ## 📁 Repo Contents
 

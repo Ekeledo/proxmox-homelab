@@ -8,8 +8,9 @@ Runs inside the Faraday LXC (109), triggered weekly by Semaphore (`ansible/farad
    detected technology run; severity low → critical; `dos`, `fuzz`, `intrusive` and `bruteforce`
    templates excluded; 50 requests/s; capped at 30 minutes (`NUCLEI_MAX`), partial results still upload.
    Running the full template set took over an hour on 14 services, hence the fingerprinting and cap.
-3. **upload.py** – signs in to Faraday and uploads the nmap XML and nuclei JSONL into workspace `home-lan`
-   (created on first run). Faraday parses them into hosts, services and vulnerabilities.
+3. **upload.py** – signs in to Faraday and loads results into workspace `home-lan` (created on first run).
+   nmap XML goes through the normal report upload. Faraday 5.26 does not auto-detect nuclei v3 JSONL, so
+   that file is parsed locally with `faraday-plugins --plugin_id nuclei` and sent to the `bulk_create` API.
 4. Keeps the newest 8 runs under `/var/lib/faraday-scan/`.
 
 | File | Installed at |
