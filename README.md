@@ -101,10 +101,15 @@ A weekly scan from the Faraday container discovers hosts and services with **nma
 
 ## 📸 Screenshots
 
-<!-- Blur IPs, hostnames and tokens before uploading -->
-| Grafana | AdGuard stats | Home Assistant | Faraday |
-|---|---|---|---|
-| ![](docs/grafana.png) | ![](docs/adguard.png) | ![](docs/homeassistant.png) | ![](docs/faraday.png) |
+IP addresses are masked.
+
+| Grafana: Proxmox metrics | AdGuard Home: LAN DNS filtering |
+|---|---|
+| ![Grafana Proxmox dashboard](docs/grafana.jpg) | ![AdGuard Home dashboard](docs/adguard.jpg) |
+| **Nginx Proxy Manager: `grafana.home`** | **Home Assistant: automations** |
+| ![Nginx Proxy Manager proxy hosts](docs/npm.jpg) | ![Home Assistant automations](docs/homeassistant.jpg) |
+| **Twingate Connector (Home Assistant add-on)** | |
+| ![Twingate Connector add-on](docs/twingate.jpg) | |
 
 ## 📁 Repo Contents
 
