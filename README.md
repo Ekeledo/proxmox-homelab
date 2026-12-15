@@ -103,7 +103,7 @@ A weekly scan from the Faraday container discovers hosts and services with **nma
 
 IP addresses are masked.
 
-| Grafana: Proxmox metrics | AdGuard Home: LAN DNS filtering |
+| Grafana: Observability & Reliability | AdGuard Home: LAN DNS filtering |
 |---|---|
 | ![Grafana Proxmox dashboard](docs/grafana.jpg) | ![AdGuard Home dashboard](docs/adguard.jpg) |
 | **Nginx Proxy Manager: `grafana.home`** | **Home Assistant: automations** |
